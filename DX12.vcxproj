@@ -22,16 +22,11 @@
     <ClCompile Include="main.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
     </ClCompile>
-    <ClCompile Include="NaniteVision\NaniteVisionApp.cpp" />
+    <ClCompile Include="NaniteVision\NaniteVisualizationApp.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="NaniteVision\NaniteVisualizationApp.h" />
     <ClInclude Include="platform\PlatformConfig.h" />
-    <ClInclude Include="NaniteVision\NaniteVisionApp.h" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="Shaders\color.hlsl">
-      <FileType>Document</FileType>
-    </None>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="common.vcxproj">
@@ -42,6 +37,17 @@
     <Text Include="NaniteVision\VecAdd.hlsl">
       <FileType>Document</FileType>
     </Text>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="NaniteVision\shader\RasterClear.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+      <FileType>Document</FileType>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="NaniteVision\shader\NodeAndClusterCull.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+    </FxCompile>
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <ProjectGuid>{C4680F18-E037-4881-A760-CF9AC4C668C5}</ProjectGuid>

@@ -18,7 +18,7 @@ bool d3dUtil::IsKeyDown(int vkeyCode)
     return (GetAsyncKeyState(vkeyCode) & 0x8000) != 0;
 }
 
-unsigned char* LoadFileContent(const char* inFilePath, size_t& outFileSize) {
+unsigned char* d3dUtil::LoadFileContent(const char* inFilePath, size_t& outFileSize) {
     FILE* file = nullptr;
     errno_t err = fopen_s(&file, inFilePath, "rb");
     if (err != 0) {
@@ -190,7 +190,8 @@ IDxcBlob* d3dUtil::DxcCompileShader(
 	if (FAILED(resultCode))
 	{
 		IDxcBlobEncoding* pError;
-		ThrowIfFailed(pResult->GetErrorBuffer(&pError));
+        ThrowIfFailed(pResult->GetErrorBuffer(&pError));
+        OutputDebugStringA((const char*)pError->GetBufferPointer());
 		pError->Release();
 		return NULL;
 	}

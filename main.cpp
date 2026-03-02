@@ -1,6 +1,6 @@
 
 
-#include "NaniteVision/NaniteVisionApp.h"
+#include "NaniteVision/NaniteVisualizationApp.h"
 
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE prevInstance,
 	PSTR cmdLine, int showCmd)
@@ -11,7 +11,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE prevInstance,
 #endif
 	try
 	{
-		NaniteVisionApp theApp(hInstance);
+		NaniteVisualizationApp theApp(hInstance);
 		if (!theApp.Initialize())
 			return 0;
 

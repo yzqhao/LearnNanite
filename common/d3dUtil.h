@@ -70,7 +70,7 @@ public:
 
     static std::string ToString(HRESULT hr);
 
-    unsigned char* LoadFileContent(const char* inFilePath, size_t& outFileSize);
+    static unsigned char* LoadFileContent(const char* inFilePath, size_t& outFileSize);
 
     static uint CalcConstantBufferByteSize(uint byteSize)
     {

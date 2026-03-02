@@ -14,8 +14,8 @@
 #pragma comment(lib, "D3D12.lib")
 #pragma comment(lib, "dxgi.lib")
 
-#define  G_CLIENT_WIDTH  800
-#define  G_CLIENT_HEIGHT  600
+#define  G_CLIENT_WIDTH  1400
+#define  G_CLIENT_HEIGHT  480
 
 class D3DApp
 {

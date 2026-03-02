@@ -3,6 +3,7 @@ struct Data
 {
 	float3 v1;
 	float2 v2;
+    uint64 val;
 };
 
 StructuredBuffer<Data> gInputA : register(t0);

@@ -20,7 +20,7 @@
     <ClCompile Include="main.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="NaniteVision\NaniteVisionApp.cpp">
+    <ClCompile Include="NaniteVision\NaniteVisualizationApp.cpp">
       <Filter>NaniteVision</Filter>
     </ClCompile>
   </ItemGroup>
@@ -28,18 +28,21 @@
     <ClInclude Include="platform\PlatformConfig.h">
       <Filter>platform</Filter>
     </ClInclude>
-    <ClInclude Include="NaniteVision\NaniteVisionApp.h">
+    <ClInclude Include="NaniteVision\NaniteVisualizationApp.h">
       <Filter>NaniteVision</Filter>
     </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="Shaders\color.hlsl">
+    <ClInclude Include="NaniteVision\shader\RasterClear.hlsl">
       <Filter>Resource Files</Filter>
-    </None>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Text Include="NaniteVision\VecAdd.hlsl">
       <Filter>NaniteVision</Filter>
     </Text>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="NaniteVision\shader\NodeAndClusterCull.hlsl">
+      <Filter>Resource Files</Filter>
+    </FxCompile>
   </ItemGroup>
 </Project>
