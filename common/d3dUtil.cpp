@@ -162,7 +162,8 @@ IDxcBlob* d3dUtil::DxcCompileShader(
 	uint32_t numCompileArgs = 0;
 
 	compileArgs[numCompileArgs++] = L"-Zi";
-	compileArgs[numCompileArgs++] = L"-all_resources_bound";
+    compileArgs[numCompileArgs++] = L"-all_resources_bound";
+    compileArgs[numCompileArgs++] = L"-Qembed_debug";
 #if defined(DEBUG)
 	compileArgs[numCompileArgs++] = L"-Od";
 #else

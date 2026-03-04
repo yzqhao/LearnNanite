@@ -78,6 +78,7 @@ private:
     std::unordered_map<std::string, ID3D12RootSignature*> mRootSignatures;
     std::unordered_map<std::string, ID3D12PipelineState*> mPSOs;
     std::unordered_map<std::string, CD3DX12_GPU_DESCRIPTOR_HANDLE> mGPUViews;
+    ID3D12CommandSignature* mCommandSignature = nullptr;
 
     D3DResource* mQueueState = nullptr;
     D3DResource* mVisBuffer64 = nullptr;
@@ -86,7 +87,8 @@ private:
     D3DResource* mClusterPageData = nullptr;
     D3DResource* mMainAndPostNodeAndClusterBatches = nullptr;
     D3DResource* mVisibleClustersSWHW = nullptr;
-
+    D3DResource* mVisualizeBuffer = nullptr;
+    
 	std::vector<D3D12_INPUT_ELEMENT_DESC> mInputLayout;
 
     GlobalConstants mGlobalConstants;

@@ -47,5 +47,11 @@
     <FxCompile Include="NaniteVision\shader\ClusterCull.hlsl">
       <Filter>Resource Files</Filter>
     </FxCompile>
+    <FxCompile Include="NaniteVision\shader\HWRasterize.hlsl">
+      <Filter>Resource Files</Filter>
+    </FxCompile>
+    <FxCompile Include="NaniteVision\shader\Visualization.hlsl">
+      <Filter>Resource Files</Filter>
+    </FxCompile>
   </ItemGroup>
 </Project>
