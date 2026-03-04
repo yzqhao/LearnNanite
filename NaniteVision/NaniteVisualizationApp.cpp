@@ -265,18 +265,44 @@ void NaniteVisualizationApp::Draw(const GameTimer& gt)
         barriers[2] = InitResourceBarrier(mWorkArgs[1]->mResource, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_GENERIC_READ);
         mCommandList->ResourceBarrier(_countof(barriers), barriers);
 	}
+
+    D3DResource* lastNodeAndClusterCullOutPut = nullptr;
+    CD3DX12_GPU_DESCRIPTOR_HANDLE hWorkArg;
     {   //NodeAndClusterCull
         //select lod => clusters
         int inputArgIndex = 0;
         int outArgIndex = 1;
         CD3DX12_GPU_DESCRIPTOR_HANDLE hWorkArgs[2] = { mGPUViews["WorkArg0UAV"], mGPUViews["WorkArg1UAV"] };
-        D3DResource* lastNodeAndClusterCullOutPut = nullptr;
         for (int i = 0; i < 4; i++) {
             ExecuteNodeAndClusterCullPass(i, mWorkArgs[inputArgIndex], mWorkArgs[outArgIndex], hWorkArgs[outArgIndex], mMainAndPostNodeAndClusterBatches);
             lastNodeAndClusterCullOutPut = mWorkArgs[outArgIndex];
+            hWorkArg = hWorkArgs[outArgIndex];
             inputArgIndex = (inputArgIndex + 1) % 2;
             outArgIndex = (outArgIndex + 1) % 2;
         }
+    }
+
+    {
+        D3D12_RESOURCE_BARRIER barriers[2];
+        barriers[0] = InitResourceBarrier(mVisibleClustersSWHW->mResource, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        barriers[1] = InitResourceBarrier(lastNodeAndClusterCullOutPut->mResource, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        mCommandList->ResourceBarrier(_countof(barriers), barriers);
+
+        mCommandList->SetPipelineState(mPSOs["ClusterPageData"]);
+        mCommandList->SetComputeRootSignature(mRootSignatures["ClusterPageData"]);
+
+        CD3DX12_GPU_DESCRIPTOR_HANDLE hCbvGpuDescriptor = CD3DX12_GPU_DESCRIPTOR_HANDLE(mDescriptorHeap->GetGPUDescriptorHandleForHeapStart(), mCbvOffset, mCbvSrvDescriptorSize);
+        mCommandList->SetComputeRootDescriptorTable(0, hCbvGpuDescriptor);
+        mCommandList->SetComputeRootShaderResourceView(1, mMainAndPostNodeAndClusterBatches->mResource->GetGPUVirtualAddress());
+        mCommandList->SetComputeRootShaderResourceView(2, mClusterPageData->mResource->GetGPUVirtualAddress());
+        mCommandList->SetComputeRootDescriptorTable(3, hWorkArg);
+        mCommandList->SetComputeRootDescriptorTable(4, mGPUViews["VisibleClustersSWHWUAV"]);
+
+        mCommandList->Dispatch(1, 1, 1);//thread group
+
+        barriers[0] = InitResourceBarrier(mVisibleClustersSWHW->mResource, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_GENERIC_READ);
+        barriers[1] = InitResourceBarrier(lastNodeAndClusterCullOutPut->mResource, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_GENERIC_READ);
+        mCommandList->ResourceBarrier(_countof(barriers), barriers);
     }
 
 	// Set the viewport and scissor rect.  This needs to be reset whenever the command list is reset.
@@ -318,12 +344,10 @@ void NaniteVisualizationApp::BuildShadersAndInputLayout()
 {
 	HRESULT hr = S_OK;
 
-	mByteCodes["colorVS"] = d3dUtil::CompileShader(L"NaniteVision\\color.hlsl", nullptr, "VS", "vs_5_0");
-	mByteCodes["colorPS"] = d3dUtil::CompileShader(L"NaniteVision\\color.hlsl", nullptr, "PS", "ps_5_0");
-
     //mByteCodes["RasterClearCS"] = d3dUtil::CompileShader(L"NaniteVision\\shader\\RasterClear.hlsl", nullptr, "CS", "cs_5_1");
     mDxcByteCodes["RasterClearCS"] = d3dUtil::DxcCompileShader(L"NaniteVision\\shader\\RasterClear.hlsl", nullptr, 0, L"CS", L"cs_6_0");
     mDxcByteCodes["NodeAndClusterCullCS"] = d3dUtil::DxcCompileShader(L"NaniteVision\\shader\\NodeAndClusterCull.hlsl", nullptr, 0, L"CS", L"cs_6_0");
+    mDxcByteCodes["ClusterCullCS"] = d3dUtil::DxcCompileShader(L"NaniteVision\\shader\\ClusterCull.hlsl", nullptr, 0, L"CS", L"cs_6_0");
 
 	mInputLayout =
 	{
@@ -357,32 +381,16 @@ void NaniteVisualizationApp::BuildPSO()
         computePsoDesc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
         ThrowIfFailed(md3dDevice->CreateComputePipelineState(&computePsoDesc, IID_PPV_ARGS(&mPSOs["NodeAndClusterCull"])));
     }
-	{
-		D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc;
-		ZeroMemory(&psoDesc, sizeof(D3D12_GRAPHICS_PIPELINE_STATE_DESC));
-		psoDesc.InputLayout = { mInputLayout.data(), (uint)mInputLayout.size() };
-		psoDesc.pRootSignature = mRootSignatures["box"];
-		psoDesc.VS =
-		{
-			reinterpret_cast<BYTE*>(mByteCodes["colorVS"]->GetBufferPointer()),
-			mByteCodes["colorVS"]->GetBufferSize()
-		};
-		psoDesc.PS =
-		{
-			reinterpret_cast<BYTE*>(mByteCodes["colorPS"]->GetBufferPointer()),
-			mByteCodes["colorPS"]->GetBufferSize()
-		};
-		psoDesc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
-		psoDesc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
-		psoDesc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
-		psoDesc.SampleMask = UINT_MAX;
-		psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
-		psoDesc.NumRenderTargets = 1;
-		psoDesc.RTVFormats[0] = mBackBufferFormat;
-		psoDesc.SampleDesc.Count = m4xMsaaState ? 4 : 1;
-		psoDesc.SampleDesc.Quality = m4xMsaaState ? (m4xMsaaQuality - 1) : 0;
-		psoDesc.DSVFormat = mDepthStencilFormat;
-		ThrowIfFailed(md3dDevice->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&mPSOs["box"])));
+    {
+        D3D12_COMPUTE_PIPELINE_STATE_DESC computePsoDesc = {};
+        computePsoDesc.pRootSignature = mRootSignatures["ClusterPageData"];
+        computePsoDesc.CS =
+        {
+            reinterpret_cast<BYTE*>(mDxcByteCodes["ClusterCullCS"]->GetBufferPointer()),
+            mDxcByteCodes["ClusterCullCS"]->GetBufferSize()
+        };
+        computePsoDesc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
+        ThrowIfFailed(md3dDevice->CreateComputePipelineState(&computePsoDesc, IID_PPV_ARGS(&mPSOs["ClusterPageData"])));
 	}
 }
 
@@ -420,6 +428,19 @@ void CreateRWByteAddressBufferUAV(ID3D12Device* pDevice, D3D12_CPU_DESCRIPTOR_HA
     pDevice->CreateUnorderedAccessView(inResource, nullptr, &uavDesc, inMemory);
 }
 
+void CreateRWByteAddressBufferSRV(ID3D12Device* pDevice, D3D12_CPU_DESCRIPTOR_HANDLE inMemory, ID3D12Resource* inResource, DXGI_FORMAT inFormat)
+{
+    D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
+    srvDesc.Format = inFormat;
+    srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
+    srvDesc.Buffer.Flags = D3D12_BUFFER_SRV_FLAG_RAW;
+    srvDesc.Buffer.NumElements = inResource->GetDesc().Width / 4;
+    srvDesc.Buffer.StructureByteStride = 0;
+    srvDesc.Buffer.FirstElement = 0;
+    srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+    pDevice->CreateShaderResourceView(inResource, &srvDesc, inMemory);
+}
+
 void NaniteVisualizationApp::BuildDescriptorHeaps()
 {
     D3D12_DESCRIPTOR_HEAP_DESC srvHeapDesc = {};
@@ -442,7 +463,11 @@ void NaniteVisualizationApp::BuildDescriptorHeaps()
     CreateTexture2DUAV(md3dDevice, hCpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize), mVisBuffer64->mResource, DXGI_FORMAT_R32G32_UINT, 0);
     CreateRWByteAddressBufferUAV(md3dDevice, hCpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize), mWorkArgs[0]->mResource, DXGI_FORMAT_R32_TYPELESS);
     CreateRWByteAddressBufferUAV(md3dDevice, hCpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize), mWorkArgs[1]->mResource, DXGI_FORMAT_R32_TYPELESS);
+    CreateRWByteAddressBufferSRV(md3dDevice, hCpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize), mWorkArgs[0]->mResource, DXGI_FORMAT_R32_TYPELESS);
+    CreateRWByteAddressBufferSRV(md3dDevice, hCpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize), mWorkArgs[1]->mResource, DXGI_FORMAT_R32_TYPELESS);
     CreateRWByteAddressBufferUAV(md3dDevice, hCpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize), mMainAndPostNodeAndClusterBatches->mResource, DXGI_FORMAT_R32_TYPELESS);
+    CreateRWByteAddressBufferSRV(md3dDevice, hCpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize), mMainAndPostNodeAndClusterBatches->mResource, DXGI_FORMAT_R32_TYPELESS);
+    CreateRWByteAddressBufferUAV(md3dDevice, hCpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize), mVisibleClustersSWHW->mResource, DXGI_FORMAT_R32_TYPELESS);
 
     // Save references to the GPU descriptors. 
     //mGPUViews["QueueStateSRV"] = hGpuDescriptor;
@@ -454,7 +479,11 @@ void NaniteVisualizationApp::BuildDescriptorHeaps()
     mGPUViews["VisBuffer64UAV"] = hGpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize);
     mGPUViews["WorkArg0UAV"] = hGpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize);
     mGPUViews["WorkArg1UAV"] = hGpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize);
+    mGPUViews["WorkArg0SRV"] = hGpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize);
+    mGPUViews["WorkArg1SRV"] = hGpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize);
     mGPUViews["MainAndPostNodeAndClusterBatchesUAV"] = hGpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize);
+    mGPUViews["MainAndPostNodeAndClusterBatchesSRV"] = hGpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize);
+    mGPUViews["VisibleClustersSWHWUAV"] = hGpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize);
 }
 
 void NaniteVisualizationApp::BuildConstantBuffers()
@@ -564,6 +593,49 @@ void NaniteVisualizationApp::BuildRootSignature()
             serializedRootSig->GetBufferPointer(),
             serializedRootSig->GetBufferSize(),
             IID_PPV_ARGS(&mRootSignatures["NodeAndClusterCull"])));
+    }
+
+    {   //ClusterPageData
+        CD3DX12_DESCRIPTOR_RANGE uavTable0;
+        uavTable0.Init(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 0);
+        CD3DX12_DESCRIPTOR_RANGE uavTable1;
+        uavTable1.Init(D3D12_DESCRIPTOR_RANGE_TYPE_UAV, 1, 1);
+
+        CD3DX12_DESCRIPTOR_RANGE srvTable0;
+        srvTable0.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0);
+        CD3DX12_DESCRIPTOR_RANGE srvTable1;
+        srvTable1.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 1);
+
+        CD3DX12_DESCRIPTOR_RANGE cbvTable0;
+        cbvTable0.Init(D3D12_DESCRIPTOR_RANGE_TYPE_CBV, 1, 0);
+
+        CD3DX12_ROOT_PARAMETER slotRootParameter[5];
+        slotRootParameter[0].InitAsDescriptorTable(1, &cbvTable0);
+        slotRootParameter[1].InitAsShaderResourceView(0);
+        slotRootParameter[2].InitAsShaderResourceView(1);
+        slotRootParameter[3].InitAsDescriptorTable(1, &uavTable0);
+        slotRootParameter[4].InitAsDescriptorTable(1, &uavTable1);
+
+        CD3DX12_ROOT_SIGNATURE_DESC rootSigDesc(5, slotRootParameter, 0, nullptr,
+            D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+
+        // create a root signature with a single slot which points to a descriptor range consisting of a single constant buffer
+        ID3DBlob* serializedRootSig = nullptr;
+        ID3DBlob* errorBlob = nullptr;
+        HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1,
+            &serializedRootSig, &errorBlob);
+
+        if (errorBlob != nullptr)
+        {
+            ::OutputDebugStringA((char*)errorBlob->GetBufferPointer());
+        }
+        ThrowIfFailed(hr);
+
+        ThrowIfFailed(md3dDevice->CreateRootSignature(
+            0,
+            serializedRootSig->GetBufferPointer(),
+            serializedRootSig->GetBufferSize(),
+            IID_PPV_ARGS(&mRootSignatures["ClusterPageData"])));
     }
 	{
 		// Root parameter can be a table, root descriptor or root constants.
@@ -730,8 +802,25 @@ void NaniteVisualizationApp::BuildBuffers()
             fileSize,
             uploadBuffer);
     }
+    {	//ClusterPageData
+        size_t fileSize = 0;
+        unsigned char* fileContent = d3dUtil::LoadFileContent("Res/mitsuba.nanitemesh", fileSize);
+        D3DResource* resource = new D3DResource(D3D12_RESOURCE_STATE_COMMON);
+        ID3D12Resource* uploadBuffer = nullptr;
+        mClusterPageData = new D3DResource(D3D12_RESOURCE_STATE_COMMON);
+        mClusterPageData->mResource = d3dUtil::CreateDefaultBuffer(
+            md3dDevice,
+            mCommandList,
+            fileContent,
+            fileSize,
+            uploadBuffer);
+    }
     {	//mMainAndPostNodeAndClusterBatches
         mMainAndPostNodeAndClusterBatches = InitBufferResource(md3dDevice, _4MB);
-        mMainAndPostNodeAndClusterBatches->mResource->SetName(L"MainAndPostNodeAndClusterBatches");
+        mMainAndPostNodeAndClusterBatches->mResource->SetName(L"Nanite.MainAndPostNodeAndClusterBatches");
+    }
+    {	//mVisibleClustersSWHW
+        mVisibleClustersSWHW = InitBufferResource(md3dDevice, _4MB);
+        mVisibleClustersSWHW->mResource->SetName(L"Nanite.VisbleClustersSWHW");
     }
 }

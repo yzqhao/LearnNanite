@@ -15,8 +15,7 @@ struct FQueueState{
 ByteAddressBuffer MainAndPostNodeAndClusterBatches:register(t0);
 ByteAddressBuffer ClusterPageData:register(t1);
 RWByteAddressBuffer WorkArg:register(u0);
-RWStructuredBuffer<FQueueState> QueueState:register(u1);//cluster
-RWByteAddressBuffer OutVisibleClustersSWHW:register(u2);//
+RWByteAddressBuffer OutVisibleClustersSWHW:register(u1);//
 
 #define NANITE_MAX_BVH_NODE_FANOUT_BITS						2
 #define NANITE_MAX_BVH_NODE_FANOUT_MASK						((1 << NANITE_MAX_BVH_NODE_FANOUT_BITS)-1)
@@ -233,7 +232,7 @@ void DumpBVH(){
 //0~1024 : cluster 0~n
 //4096~2048 : cluster n ~ 0
 [numthreads(1,1,1)]//1 -> wave : 32
-void MainCS(){
+void CS(){
 	uint clusterCount=WorkArg.Load2(0).y;
 	uint visibleClusterCount=0;
 	for(uint i=0;i<clusterCount;i++){

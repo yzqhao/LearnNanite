@@ -82,8 +82,10 @@ private:
     D3DResource* mQueueState = nullptr;
     D3DResource* mVisBuffer64 = nullptr;
     D3DResource* mWorkArgs[2];
-	D3DResource* mHierarchyBuffer = nullptr;
-	D3DResource* mMainAndPostNodeAndClusterBatches = nullptr;
+    D3DResource* mHierarchyBuffer = nullptr;
+    D3DResource* mClusterPageData = nullptr;
+    D3DResource* mMainAndPostNodeAndClusterBatches = nullptr;
+    D3DResource* mVisibleClustersSWHW = nullptr;
 
 	std::vector<D3D12_INPUT_ELEMENT_DESC> mInputLayout;
 

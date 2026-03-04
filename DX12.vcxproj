@@ -45,6 +45,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <FxCompile Include="NaniteVision\shader\ClusterCull.hlsl">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
+    </FxCompile>
     <FxCompile Include="NaniteVision\shader\NodeAndClusterCull.hlsl">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
     </FxCompile>
