@@ -36,6 +36,55 @@ struct GlobalConstants {
     void SetCameraViewDirectionWS(float inX, float inY, float inZ, float inW = 0.0f);
 };
 
+struct MeshGeometry
+{
+    // System memory copies.  Use Blobs because the vertex/index format can be generic.
+    // It is up to the client to cast appropriately.  
+    ID3DBlob* VertexBufferCPU = nullptr;
+    ID3DBlob* IndexBufferCPU = nullptr;
+
+    ID3D12Resource* VertexBufferGPU = nullptr;
+    ID3D12Resource* IndexBufferGPU = nullptr;
+
+    ID3D12Resource* VertexBufferUploader = nullptr;
+    ID3D12Resource* IndexBufferUploader = nullptr;
+
+    // Data about the buffers.
+    uint VertexByteStride = 0;
+    uint VertexBufferByteSize = 0;
+    DXGI_FORMAT IndexFormat = DXGI_FORMAT_R16_UINT;
+    uint IndexBufferByteSize = 0;
+
+    uint IndexCount = 0;
+
+    D3D12_VERTEX_BUFFER_VIEW VertexBufferView()const
+    {
+        D3D12_VERTEX_BUFFER_VIEW vbv;
+        vbv.BufferLocation = VertexBufferGPU->GetGPUVirtualAddress();
+        vbv.StrideInBytes = VertexByteStride;
+        vbv.SizeInBytes = VertexBufferByteSize;
+
+        return vbv;
+    }
+
+    D3D12_INDEX_BUFFER_VIEW IndexBufferView()const
+    {
+        D3D12_INDEX_BUFFER_VIEW ibv;
+        ibv.BufferLocation = IndexBufferGPU->GetGPUVirtualAddress();
+        ibv.Format = IndexFormat;
+        ibv.SizeInBytes = IndexBufferByteSize;
+
+        return ibv;
+    }
+
+    // We can free this memory after we finish upload to the GPU.
+    void DisposeUploaders()
+    {
+        VertexBufferUploader = nullptr;
+        IndexBufferUploader = nullptr;
+    }
+};
+
 class NaniteVisualizationApp : public D3DApp
 {
 public:
@@ -56,6 +105,7 @@ private:
 	void BuildShadersAndInputLayout();
 	void BuildPSO();
     void BuildBuffers();
+    void BuildScreenFullGeometry();
 
 	void BuildDescriptorHeaps();
 	void BuildConstantBuffers();
@@ -94,6 +144,8 @@ private:
     GlobalConstants mGlobalConstants;
     std::unique_ptr<UploadBuffer<GlobalConstants>> mObjectCB = nullptr;
     UINT mCbvOffset;
+
+    std::unique_ptr<MeshGeometry> mScreenFullGeo = nullptr;
 
 	float mTheta = 1.5f * M_PI;
 	float mPhi = M_PI / 4;

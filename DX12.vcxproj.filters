@@ -53,5 +53,8 @@
     <FxCompile Include="NaniteVision\shader\Visualization.hlsl">
       <Filter>Resource Files</Filter>
     </FxCompile>
+    <FxCompile Include="NaniteVision\shader\ScreenFull.hlsl">
+      <Filter>Resource Files</Filter>
+    </FxCompile>
   </ItemGroup>
 </Project>

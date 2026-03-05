@@ -75,6 +75,63 @@ void GlobalConstants::SetCameraViewDirectionWS(float inX, float inY, float inZ, 
     mViewDirectionWS[3] = inW;
 }
 
+static std::array<const CD3DX12_STATIC_SAMPLER_DESC, 6> GetStaticSamplers()
+{
+    // Applications usually only need a handful of samplers.  So just define them all up front
+    // and keep them available as part of the root signature.  
+
+    const CD3DX12_STATIC_SAMPLER_DESC pointWrap(
+        0, // shaderRegister
+        D3D12_FILTER_MIN_MAG_MIP_POINT, // filter
+        D3D12_TEXTURE_ADDRESS_MODE_WRAP,  // addressU
+        D3D12_TEXTURE_ADDRESS_MODE_WRAP,  // addressV
+        D3D12_TEXTURE_ADDRESS_MODE_WRAP); // addressW
+
+    const CD3DX12_STATIC_SAMPLER_DESC pointClamp(
+        1, // shaderRegister
+        D3D12_FILTER_MIN_MAG_MIP_POINT, // filter
+        D3D12_TEXTURE_ADDRESS_MODE_CLAMP,  // addressU
+        D3D12_TEXTURE_ADDRESS_MODE_CLAMP,  // addressV
+        D3D12_TEXTURE_ADDRESS_MODE_CLAMP); // addressW
+
+    const CD3DX12_STATIC_SAMPLER_DESC linearWrap(
+        2, // shaderRegister
+        D3D12_FILTER_MIN_MAG_MIP_LINEAR, // filter
+        D3D12_TEXTURE_ADDRESS_MODE_WRAP,  // addressU
+        D3D12_TEXTURE_ADDRESS_MODE_WRAP,  // addressV
+        D3D12_TEXTURE_ADDRESS_MODE_WRAP); // addressW
+
+    const CD3DX12_STATIC_SAMPLER_DESC linearClamp(
+        3, // shaderRegister
+        D3D12_FILTER_MIN_MAG_MIP_LINEAR, // filter
+        D3D12_TEXTURE_ADDRESS_MODE_CLAMP,  // addressU
+        D3D12_TEXTURE_ADDRESS_MODE_CLAMP,  // addressV
+        D3D12_TEXTURE_ADDRESS_MODE_CLAMP); // addressW
+
+    const CD3DX12_STATIC_SAMPLER_DESC anisotropicWrap(
+        4, // shaderRegister
+        D3D12_FILTER_ANISOTROPIC, // filter
+        D3D12_TEXTURE_ADDRESS_MODE_WRAP,  // addressU
+        D3D12_TEXTURE_ADDRESS_MODE_WRAP,  // addressV
+        D3D12_TEXTURE_ADDRESS_MODE_WRAP,  // addressW
+        0.0f,                             // mipLODBias
+        8);                               // maxAnisotropy
+
+    const CD3DX12_STATIC_SAMPLER_DESC anisotropicClamp(
+        5, // shaderRegister
+        D3D12_FILTER_ANISOTROPIC, // filter
+        D3D12_TEXTURE_ADDRESS_MODE_CLAMP,  // addressU
+        D3D12_TEXTURE_ADDRESS_MODE_CLAMP,  // addressV
+        D3D12_TEXTURE_ADDRESS_MODE_CLAMP,  // addressW
+        0.0f,                              // mipLODBias
+        8);                                // maxAnisotropy
+
+    return {
+        pointWrap, pointClamp,
+        linearWrap, linearClamp,
+        anisotropicWrap, anisotropicClamp };
+}
+
 //
 //NaniteVisualizationApp
 //
@@ -103,6 +160,7 @@ bool NaniteVisualizationApp::Initialize()
 	BuildRootSignature();
 	BuildShadersAndInputLayout();
 	BuildPSO();
+    BuildScreenFullGeometry();
 
 	// Execute the initialization commands.
 	ThrowIfFailed(mCommandList->Close());
@@ -347,7 +405,6 @@ void NaniteVisualizationApp::Draw(const GameTimer& gt)
         mCommandList->ResourceBarrier(_countof(barriers), barriers);
     }
 
-    /*
     // Indicate a state transition on the resource usage.
     mCommandList->ResourceBarrier(1, &CD3DX12_RESOURCE_BARRIER::Transition(CurrentBackBuffer(),
         D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET));
@@ -359,10 +416,23 @@ void NaniteVisualizationApp::Draw(const GameTimer& gt)
 	// Specify the buffers we are going to render to.
 	mCommandList->OMSetRenderTargets(1, &CurrentBackBufferView(), true, &DepthStencilView());
 
+    {   // ScreenFull
+        mCommandList->SetPipelineState(mPSOs["ScreenFull"]);
+        mCommandList->SetGraphicsRootSignature(mRootSignatures["ScreenFull"]);
+
+        mCommandList->IASetVertexBuffers(0, 1, &mScreenFullGeo->VertexBufferView());
+        mCommandList->IASetIndexBuffer(&mScreenFullGeo->IndexBufferView());
+        mCommandList->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+
+        mCommandList->SetGraphicsRootDescriptorTable(0, mGPUViews["VisualizeBufferSRV"]);
+
+        mCommandList->DrawIndexedInstanced(mScreenFullGeo->IndexCount, 1, 0, 0, 0);
+    }
+
 	// Indicate a state transition on the resource usage.
 	mCommandList->ResourceBarrier(1, &CD3DX12_RESOURCE_BARRIER::Transition(CurrentBackBuffer(),
 		D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT));
-        */
+
 	// Done recording commands.
 	ThrowIfFailed(mCommandList->Close());
 
@@ -382,6 +452,40 @@ void NaniteVisualizationApp::Draw(const GameTimer& gt)
 // 
 // app define
 //
+void NaniteVisualizationApp::BuildScreenFullGeometry()
+{
+    mScreenFullGeo = std::make_unique<MeshGeometry>();
+
+    std::vector<float> vertexData = {
+        -3.0f, -1.0f, 0.0f, -1.0f, 1.0f,
+        1.0f, 3.0f, 0.0f, 1.0f, -1.0f,
+        1.0f, -1.0f, 0.0f, 1.0f, 1.0f
+    };
+    short indexData[3] = {0, 1, 2};
+
+    const UINT vbByteSize = (UINT)vertexData.size() * sizeof(float);
+    const UINT ibByteSize = (UINT)3 * sizeof(std::uint16_t);
+
+    ThrowIfFailed(D3DCreateBlob(vbByteSize, &mScreenFullGeo->VertexBufferCPU));
+    CopyMemory(mScreenFullGeo->VertexBufferCPU->GetBufferPointer(), vertexData.data(), vbByteSize);
+
+    ThrowIfFailed(D3DCreateBlob(ibByteSize, &mScreenFullGeo->IndexBufferCPU));
+    CopyMemory(mScreenFullGeo->IndexBufferCPU->GetBufferPointer(), indexData, ibByteSize);
+
+    mScreenFullGeo->VertexBufferGPU = d3dUtil::CreateDefaultBuffer(md3dDevice,
+        mCommandList, vertexData.data(), vbByteSize, mScreenFullGeo->VertexBufferUploader);
+
+    mScreenFullGeo->IndexBufferGPU = d3dUtil::CreateDefaultBuffer(md3dDevice,
+        mCommandList, indexData, ibByteSize, mScreenFullGeo->IndexBufferUploader);
+
+    mScreenFullGeo->VertexByteStride = sizeof(float) * 5;
+    mScreenFullGeo->VertexBufferByteSize = vbByteSize;
+    mScreenFullGeo->IndexFormat = DXGI_FORMAT_R16_UINT;
+    mScreenFullGeo->IndexBufferByteSize = ibByteSize;
+
+    mScreenFullGeo->IndexCount = 3;
+}
+
 void NaniteVisualizationApp::BuildShadersAndInputLayout()
 {
 	HRESULT hr = S_OK;
@@ -396,10 +500,13 @@ void NaniteVisualizationApp::BuildShadersAndInputLayout()
 
     mDxcByteCodes["VisualizationCS"] = d3dUtil::DxcCompileShader(L"NaniteVision\\shader\\Visualization.hlsl", nullptr, 0, L"CS", L"cs_6_0");
 
+    mDxcByteCodes["ScreenFullVS"] = d3dUtil::DxcCompileShader(L"NaniteVision\\shader\\ScreenFull.hlsl", nullptr, 0, L"MainVS", L"vs_6_6");
+    mDxcByteCodes["ScreenFullPS"] = d3dUtil::DxcCompileShader(L"NaniteVision\\shader\\ScreenFull.hlsl", nullptr, 0, L"MainPS", L"ps_6_6");
+
 	mInputLayout =
 	{
 		{ "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 },
-		{ "COLOR", 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, 12, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 }
+		{ "TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D12_INPUT_CLASSIFICATION_PER_VERTEX_DATA, 0 }
 	};
 
 }
@@ -488,6 +595,33 @@ void NaniteVisualizationApp::BuildPSO()
         };
         computePsoDesc.Flags = D3D12_PIPELINE_STATE_FLAG_NONE;
         ThrowIfFailed(md3dDevice->CreateComputePipelineState(&computePsoDesc, IID_PPV_ARGS(&mPSOs["Visualization"])));
+    }
+    {
+        D3D12_GRAPHICS_PIPELINE_STATE_DESC psoDesc;
+        ZeroMemory(&psoDesc, sizeof(D3D12_GRAPHICS_PIPELINE_STATE_DESC));
+        psoDesc.InputLayout = { mInputLayout.data(), (uint)mInputLayout.size() };
+        psoDesc.pRootSignature = mRootSignatures["ScreenFull"];
+        psoDesc.VS =
+        {
+            reinterpret_cast<BYTE*>(mDxcByteCodes["ScreenFullVS"]->GetBufferPointer()),
+            mDxcByteCodes["ScreenFullVS"]->GetBufferSize()
+        };
+        psoDesc.PS =
+        {
+            reinterpret_cast<BYTE*>(mDxcByteCodes["ScreenFullPS"]->GetBufferPointer()),
+            mDxcByteCodes["ScreenFullPS"]->GetBufferSize()
+        };
+        psoDesc.RasterizerState = CD3DX12_RASTERIZER_DESC(D3D12_DEFAULT);
+        psoDesc.BlendState = CD3DX12_BLEND_DESC(D3D12_DEFAULT);
+        psoDesc.DepthStencilState = CD3DX12_DEPTH_STENCIL_DESC(D3D12_DEFAULT);
+        psoDesc.SampleMask = UINT_MAX;
+        psoDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+        psoDesc.NumRenderTargets = 1;
+        psoDesc.RTVFormats[0] = mBackBufferFormat;
+        psoDesc.SampleDesc.Count = 1;
+        psoDesc.SampleDesc.Quality = 0;
+        psoDesc.DSVFormat = mDepthStencilFormat;
+        ThrowIfFailed(md3dDevice->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&mPSOs["ScreenFull"])));
     }
 }
 
@@ -579,6 +713,7 @@ void NaniteVisualizationApp::BuildDescriptorHeaps()
     CreateRWByteAddressBufferUAV(md3dDevice, hCpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize), mVisibleClustersSWHW->mResource, DXGI_FORMAT_R32_TYPELESS);
     CreateRWByteAddressBufferSRV(md3dDevice, hCpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize), mVisibleClustersSWHW->mResource, DXGI_FORMAT_R32_TYPELESS);
     CreateTexture2DUAV(md3dDevice, hCpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize), mVisualizeBuffer->mResource, DXGI_FORMAT_R32G32B32A32_FLOAT, 0);
+    CreateTexture2DSRV(md3dDevice, hCpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize), mVisualizeBuffer->mResource, DXGI_FORMAT_R32G32B32A32_FLOAT, 0);
 
     // Save references to the GPU descriptors. 
     //mGPUViews["QueueStateSRV"] = hGpuDescriptor;
@@ -598,6 +733,7 @@ void NaniteVisualizationApp::BuildDescriptorHeaps()
     mGPUViews["VisibleClustersSWHWUAV"] = hGpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize);
     mGPUViews["VisibleClustersSWHWSRV"] = hGpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize);
     mGPUViews["VisualizeBufferUAV"] = hGpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize);
+    mGPUViews["VisualizeBufferSRV"] = hGpuDescriptor.Offset(viewCount++, mCbvSrvDescriptorSize);
 }
 
 void NaniteVisualizationApp::BuildConstantBuffers()
@@ -826,6 +962,37 @@ void NaniteVisualizationApp::BuildRootSignature()
             serializedRootSig->GetBufferPointer(),
             serializedRootSig->GetBufferSize(),
             IID_PPV_ARGS(&mRootSignatures["Visualization"])));
+    }
+    {
+        CD3DX12_ROOT_PARAMETER slotRootParameter[1];
+
+        CD3DX12_DESCRIPTOR_RANGE texTable;
+        texTable.Init(D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0);
+
+        slotRootParameter[0].InitAsDescriptorTable(1, &texTable, D3D12_SHADER_VISIBILITY_PIXEL);
+
+        // A root signature is an array of root parameters.
+        auto staticSamplers = GetStaticSamplers();
+        CD3DX12_ROOT_SIGNATURE_DESC rootSigDesc(1, slotRootParameter, staticSamplers.size(), staticSamplers.data(),
+            D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT);
+
+        // create a root signature with a single slot which points to a descriptor range consisting of a single constant buffer
+        ID3DBlob* serializedRootSig = nullptr;
+        ID3DBlob* errorBlob = nullptr;
+        HRESULT hr = D3D12SerializeRootSignature(&rootSigDesc, D3D_ROOT_SIGNATURE_VERSION_1,
+            &serializedRootSig, &errorBlob);
+
+        if (errorBlob != nullptr)
+        {
+            ::OutputDebugStringA((char*)errorBlob->GetBufferPointer());
+        }
+        ThrowIfFailed(hr);
+
+        ThrowIfFailed(md3dDevice->CreateRootSignature(
+            0,
+            serializedRootSig->GetBufferPointer(),
+            serializedRootSig->GetBufferSize(),
+            IID_PPV_ARGS(&mRootSignatures["ScreenFull"])));
     }
 }
 
