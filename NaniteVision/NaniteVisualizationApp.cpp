@@ -250,8 +250,28 @@ void NaniteVisualizationApp::OnResize()
 	D3DApp::OnResize();
 }
 
+void NaniteVisualizationApp::OnKeyboardInput(const GameTimer& gt)
+{
+    const float dt = gt.DeltaTime();
+    static const float moveSpeed = 100.0f;
+
+    if (GetAsyncKeyState('W') & 0x8000)
+    {
+        mGlobalConstants.mCameraPositionWS[0] += mGlobalConstants.mViewDirectionWS[0] * moveSpeed * dt;
+        mGlobalConstants.mCameraPositionWS[1] += mGlobalConstants.mViewDirectionWS[1] * moveSpeed * dt;
+        mGlobalConstants.mCameraPositionWS[2] += mGlobalConstants.mViewDirectionWS[2] * moveSpeed * dt;
+    }
+    if (GetAsyncKeyState('S') & 0x8000)
+    {
+        mGlobalConstants.mCameraPositionWS[0] -= mGlobalConstants.mViewDirectionWS[0] * moveSpeed * dt;
+        mGlobalConstants.mCameraPositionWS[1] -= mGlobalConstants.mViewDirectionWS[1] * moveSpeed * dt;
+        mGlobalConstants.mCameraPositionWS[2] -= mGlobalConstants.mViewDirectionWS[2] * moveSpeed * dt;
+    }
+}
+
 void NaniteVisualizationApp::Update(const GameTimer& gt)
 {
+    OnKeyboardInput(gt);
     mObjectCB->CopyData(0, mGlobalConstants);
 }
 
