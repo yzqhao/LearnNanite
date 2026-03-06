@@ -1,4 +1,4 @@
-
+#pragma once
 #include <array>
 #include "../common/d3dApp.h"
 #include "../math/Color.h"
@@ -7,83 +7,7 @@
 #include "../common/d3dUtil.h"
 #include "../common/UploadBuffer.h"
 #include "../../../common/d3dx12.h"
-
-struct D3DResource 
-{
-    ID3D12Resource* mResource;
-    D3D12_RESOURCE_STATES mState;
-    D3DResource(D3D12_RESOURCE_STATES inState = D3D12_RESOURCE_STATE_COMMON) :mResource(nullptr), mState(inState) {}
-    void OnChangeToState(D3D12_RESOURCE_STATES inState) { mState = inState; }
-};
-
-struct GlobalConstants {
-    union {
-        struct {
-            float mProjectionMatrix[16];
-            float mViewMatrix[16];
-            float mModelMatrix[16];
-            unsigned int mMisc0[4];//0xFFFFFFFFu
-            float mCameraPositionWS[4];
-            float mViewDirectionWS[4];
-        };
-        float mData[1024];
-    };
-    void SetProjectionMatrix(float inAngleX, float inAspect, float inNearZ, float inFarZ);
-    void SetViewMatrix(DirectX::XMMATRIX& inMatrix);
-    void SetModelMatrix(DirectX::XMMATRIX& inMatrix);
-    void SetMisc0(unsigned int x, unsigned int y, unsigned int z, unsigned int w);
-    void SetCameraPositionWS(float inX, float inY, float inZ, float inW = 0.0f);
-    void SetCameraViewDirectionWS(float inX, float inY, float inZ, float inW = 0.0f);
-};
-
-struct MeshGeometry
-{
-    // System memory copies.  Use Blobs because the vertex/index format can be generic.
-    // It is up to the client to cast appropriately.  
-    ID3DBlob* VertexBufferCPU = nullptr;
-    ID3DBlob* IndexBufferCPU = nullptr;
-
-    ID3D12Resource* VertexBufferGPU = nullptr;
-    ID3D12Resource* IndexBufferGPU = nullptr;
-
-    ID3D12Resource* VertexBufferUploader = nullptr;
-    ID3D12Resource* IndexBufferUploader = nullptr;
-
-    // Data about the buffers.
-    uint VertexByteStride = 0;
-    uint VertexBufferByteSize = 0;
-    DXGI_FORMAT IndexFormat = DXGI_FORMAT_R16_UINT;
-    uint IndexBufferByteSize = 0;
-
-    uint IndexCount = 0;
-
-    D3D12_VERTEX_BUFFER_VIEW VertexBufferView()const
-    {
-        D3D12_VERTEX_BUFFER_VIEW vbv;
-        vbv.BufferLocation = VertexBufferGPU->GetGPUVirtualAddress();
-        vbv.StrideInBytes = VertexByteStride;
-        vbv.SizeInBytes = VertexBufferByteSize;
-
-        return vbv;
-    }
-
-    D3D12_INDEX_BUFFER_VIEW IndexBufferView()const
-    {
-        D3D12_INDEX_BUFFER_VIEW ibv;
-        ibv.BufferLocation = IndexBufferGPU->GetGPUVirtualAddress();
-        ibv.Format = IndexFormat;
-        ibv.SizeInBytes = IndexBufferByteSize;
-
-        return ibv;
-    }
-
-    // We can free this memory after we finish upload to the GPU.
-    void DisposeUploaders()
-    {
-        VertexBufferUploader = nullptr;
-        IndexBufferUploader = nullptr;
-    }
-};
+#include "GlobalConstants.h"
 
 class NaniteVisualizationApp : public D3DApp
 {

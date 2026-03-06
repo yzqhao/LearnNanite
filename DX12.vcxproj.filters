@@ -23,6 +23,9 @@
     <ClCompile Include="NaniteVision\NaniteVisualizationApp.cpp">
       <Filter>NaniteVision</Filter>
     </ClCompile>
+    <ClCompile Include="NaniteVision\GlobalConstants.cpp">
+      <Filter>NaniteVision</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="platform\PlatformConfig.h">
@@ -33,6 +36,9 @@
     </ClInclude>
     <ClInclude Include="NaniteVision\shader\RasterClear.hlsl">
       <Filter>Resource Files</Filter>
+    </ClInclude>
+    <ClInclude Include="NaniteVision\GlobalConstants.h">
+      <Filter>NaniteVision</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

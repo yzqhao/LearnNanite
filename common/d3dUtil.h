@@ -62,6 +62,63 @@ inline std::wstring AnsiToWString(const std::string& str)
     return std::wstring(buffer);
 }
 
+struct D3DResource
+{
+    ID3D12Resource* mResource;
+    D3D12_RESOURCE_STATES mState;
+    D3DResource(D3D12_RESOURCE_STATES inState = D3D12_RESOURCE_STATE_COMMON) :mResource(nullptr), mState(inState) {}
+    void OnChangeToState(D3D12_RESOURCE_STATES inState) { mState = inState; }
+};
+
+struct MeshGeometry
+{
+    // System memory copies.  Use Blobs because the vertex/index format can be generic.
+    // It is up to the client to cast appropriately.  
+    ID3DBlob* VertexBufferCPU = nullptr;
+    ID3DBlob* IndexBufferCPU = nullptr;
+
+    ID3D12Resource* VertexBufferGPU = nullptr;
+    ID3D12Resource* IndexBufferGPU = nullptr;
+
+    ID3D12Resource* VertexBufferUploader = nullptr;
+    ID3D12Resource* IndexBufferUploader = nullptr;
+
+    // Data about the buffers.
+    uint VertexByteStride = 0;
+    uint VertexBufferByteSize = 0;
+    DXGI_FORMAT IndexFormat = DXGI_FORMAT_R16_UINT;
+    uint IndexBufferByteSize = 0;
+
+    uint IndexCount = 0;
+
+    D3D12_VERTEX_BUFFER_VIEW VertexBufferView()const
+    {
+        D3D12_VERTEX_BUFFER_VIEW vbv;
+        vbv.BufferLocation = VertexBufferGPU->GetGPUVirtualAddress();
+        vbv.StrideInBytes = VertexByteStride;
+        vbv.SizeInBytes = VertexBufferByteSize;
+
+        return vbv;
+    }
+
+    D3D12_INDEX_BUFFER_VIEW IndexBufferView()const
+    {
+        D3D12_INDEX_BUFFER_VIEW ibv;
+        ibv.BufferLocation = IndexBufferGPU->GetGPUVirtualAddress();
+        ibv.Format = IndexFormat;
+        ibv.SizeInBytes = IndexBufferByteSize;
+
+        return ibv;
+    }
+
+    // We can free this memory after we finish upload to the GPU.
+    void DisposeUploaders()
+    {
+        VertexBufferUploader = nullptr;
+        IndexBufferUploader = nullptr;
+    }
+};
+
 class d3dUtil
 {
 public:

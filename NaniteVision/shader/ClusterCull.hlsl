@@ -157,6 +157,8 @@ FHierarchyNodeSlice GetHierarchyNodeSlice(ByteAddressBuffer InputBuffer, uint No
 	
 	return UnpackHierarchyNodeSlice(RawData0, RawData1, RawData2, RawData3);
 }
+
+// 包围球和视锥体求交
 bool ShouldVisitChild(FHierarchyNodeSlice inHierarchyNodeSlice){
 	float3 boundingSphere=inHierarchyNodeSlice.LODBounds.xyz;
 	float4 boundingSpherePositionWS=mul(ModelMatrix,float4(boundingSphere,1.0f));

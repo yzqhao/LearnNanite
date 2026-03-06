@@ -22,9 +22,11 @@
     <ClCompile Include="main.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
     </ClCompile>
+    <ClCompile Include="NaniteVision\GlobalConstants.cpp" />
     <ClCompile Include="NaniteVision\NaniteVisualizationApp.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="NaniteVision\GlobalConstants.h" />
     <ClInclude Include="NaniteVision\NaniteVisualizationApp.h" />
     <ClInclude Include="platform\PlatformConfig.h" />
   </ItemGroup>
