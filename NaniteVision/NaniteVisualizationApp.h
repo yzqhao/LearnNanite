@@ -72,12 +72,5 @@ private:
     UINT mCbvOffset;
 
     std::unique_ptr<MeshGeometry> mScreenFullGeo = nullptr;
-
-	float mTheta = 1.5f * M_PI;
-	float mPhi = M_PI / 4;
-	float mRadius = 5.0f;
-
-	POINT mLastMousePos;
-
 };
 
