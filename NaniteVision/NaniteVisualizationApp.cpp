@@ -82,6 +82,8 @@ static std::array<const CD3DX12_STATIC_SAMPLER_DESC, 6> GetStaticSamplers()
 NaniteVisualizationApp::NaniteVisualizationApp(HINSTANCE hInstance)
 	: D3DApp(hInstance)
 {
+    mClientWidth = 1280;
+    mClientHeight = 720;
 }
 
 NaniteVisualizationApp::~NaniteVisualizationApp()
@@ -244,7 +246,9 @@ void NaniteVisualizationApp::Draw(const GameTimer& gt)
         mCommandList->SetComputeRootDescriptorTable(3, mGPUViews["WorkArg1UAV"]);
 
         mCommandList->DiscardResource(mVisBuffer64->mResource, nullptr);
-        mCommandList->Dispatch(175, 60, 1);
+        UINT dispatchX = static_cast<int>(ceilf(mClientWidth / 8.0f));
+        UINT dispatchY = static_cast<int>(ceilf(mClientHeight / 8.0f));
+        mCommandList->Dispatch(dispatchX, dispatchY, 1);
 
         barriers[0] = InitResourceBarrier(mVisBuffer64->mResource, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_GENERIC_READ);
         barriers[1] = InitResourceBarrier(mWorkArgs[0]->mResource, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_GENERIC_READ);

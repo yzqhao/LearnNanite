@@ -26,6 +26,12 @@
     <ClCompile Include="NaniteVision\GlobalConstants.cpp">
       <Filter>NaniteVision</Filter>
     </ClCompile>
+    <ClCompile Include="NaniteVision\NaniteCPUApp.cpp">
+      <Filter>NaniteVision</Filter>
+    </ClCompile>
+    <ClCompile Include="NaniteVision\Vector3f.cpp">
+      <Filter>NaniteVision</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="platform\PlatformConfig.h">
@@ -40,11 +46,12 @@
     <ClInclude Include="NaniteVision\GlobalConstants.h">
       <Filter>NaniteVision</Filter>
     </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <Text Include="NaniteVision\VecAdd.hlsl">
+    <ClInclude Include="NaniteVision\NaniteCPUApp.h">
       <Filter>NaniteVision</Filter>
-    </Text>
+    </ClInclude>
+    <ClInclude Include="NaniteVision\Vector3f.h">
+      <Filter>NaniteVision</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="NaniteVision\shader\NodeAndClusterCull.hlsl">

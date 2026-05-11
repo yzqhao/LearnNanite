@@ -132,61 +132,6 @@ void StoreCluster(inout uint inClusterOffset, FHierarchyNodeSlice inHierarchyNod
     }
 }
 
-// 包围球和视锥体求交
-bool ShouldVisitChild(FHierarchyNodeSlice inHierarchyNodeSlice)
-{
-    float3 boundingSphere = inHierarchyNodeSlice.LODBounds.xyz;
-    float4 boundingSpherePositionWS = mul(ModelMatrix, float4(boundingSphere, 1.0f));
-    boundingSpherePositionWS = float4(boundingSpherePositionWS.xyz - Nanite_ViewOrigin.xyz, 1.0f);
-	//QEM : Quadric Error Metric
-    float2 projectionScales = GetProjectionScales(float4(boundingSpherePositionWS.xyz, inHierarchyNodeSlice.LODBounds.w));
-    float lodScale = Nanite_ViewOrigin.w;
-    float threshold = lodScale * inHierarchyNodeSlice.MaxParentLODError;
-    if (projectionScales.x <= threshold)
-    {
-		//projectionScales.y>minLODError
-        return true;
-    }
-    return false;
-}
-struct NextClusterSelectionArgs
-{
-    uint mNextArgOffset;
-    uint mNextArgCount;
-    bool mIsNextArgOffsetInited;
-};
-uint VisitBVHNode(FHierarchyNodeSlice inHierarchyNodeSlice,
-	inout NextClusterSelectionArgs inNextClusterSelectionArgs,
-	inout uint inNodeOffset, //shared space
-	inout uint inClusterOffset)
-{
-	//inHierarchyNodeSlice => BVH Node index
-	//					   => Clusters
-	//BVH Node index : true => inHierarchyNodeSlice.ChildStartReference , false => stop
-	//Clusters : true => StoreCluster , false => stop
-    bool bShouldVisitChild = ShouldVisitChild(inHierarchyNodeSlice);
-    if (!inHierarchyNodeSlice.bLeaf && inHierarchyNodeSlice.ChildStartReference != 0u)
-    {
-        if (!inNextClusterSelectionArgs.mIsNextArgOffsetInited)
-        {
-            inNextClusterSelectionArgs.mIsNextArgOffsetInited = true;
-            inNextClusterSelectionArgs.mNextArgOffset = inNodeOffset;
-        }
-		//OutMainAndPostNodeAndClusterBatches.Store(inNodeOffset*4+1024*8,inHierarchyNodeSlice.ChildStartReference);
-        inNextClusterSelectionArgs.mNextArgCount++;
-        inNodeOffset++;
-    }
-    else
-    {
-        if (GlobalConstants_Misc0.x == inHierarchyNodeSlice.NumPages)
-        {
-            StoreCluster(inClusterOffset, inHierarchyNodeSlice);
-            return inHierarchyNodeSlice.NumChildren;
-        }
-    }
-    return 0;
-}
-
 //View Direction (World Space),depth
 //Translated World
 //View Matrix : RotationScale + Translate + ViewForward

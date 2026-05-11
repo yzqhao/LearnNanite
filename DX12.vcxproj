@@ -23,22 +23,21 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
     </ClCompile>
     <ClCompile Include="NaniteVision\GlobalConstants.cpp" />
+    <ClCompile Include="NaniteVision\NaniteCPUApp.cpp" />
     <ClCompile Include="NaniteVision\NaniteVisualizationApp.cpp" />
+    <ClCompile Include="NaniteVision\Vector3f.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="NaniteVision\GlobalConstants.h" />
+    <ClInclude Include="NaniteVision\NaniteCPUApp.h" />
     <ClInclude Include="NaniteVision\NaniteVisualizationApp.h" />
+    <ClInclude Include="NaniteVision\Vector3f.h" />
     <ClInclude Include="platform\PlatformConfig.h" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="common.vcxproj">
       <Project>{5ce24526-e75b-4364-a490-915b1e73e8e9}</Project>
     </ProjectReference>
-  </ItemGroup>
-  <ItemGroup>
-    <Text Include="NaniteVision\VecAdd.hlsl">
-      <FileType>Document</FileType>
-    </Text>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="NaniteVision\shader\RasterClear.hlsl">

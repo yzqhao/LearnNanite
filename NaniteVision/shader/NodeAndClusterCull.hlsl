@@ -40,13 +40,13 @@ struct FHierarchyNodeSlice
     float3 BoxBoundsExtent;
     float MinLODError;
     float MaxParentLODError;
-    uint ChildStartReference; // Can be node (index) or cluster (page:cluster)
-    uint NumChildren;
-    uint StartPageIndex;
-    uint NumPages;
-    bool bEnabled;
-    bool bLoaded;
-    bool bLeaf;
+    uint ChildStartReference; // Can be node (index) or cluster (page:cluster)  子节点/Cluster 引用（高24位=页索引，低8位=页内偏移）
+	uint NumChildren;          // 子节点/Cluster 数量
+    uint StartPageIndex;       // 起始资源页索引
+    uint NumPages;             // 占用资源页数量// 状态标志位
+    bool bEnabled;             // 节点是否启用
+    bool bLoaded;              // 节点关联的资源是否已加载
+    bool bLeaf;                // 是否是叶子节点（true=Cluster，false=内部BVH节点）};
 };
 
 uint BitFieldExtractU32(uint Data, uint Size, uint Offset)
@@ -152,15 +152,19 @@ float2 GetProjectionScales(float4 inSphereWS)
     return float2(0.0f, 0.0f);
 }
 
+//判断当前节点的精度是否足够
 bool ShouldVisitChild(FHierarchyNodeSlice inHierarchyNodeSlice)
 {
-    float3 boundingSphere = inHierarchyNodeSlice.LODBounds.xyz;
+	// 1. 计算包围球在屏幕上的投影尺度
+    float3 boundingSphere = inHierarchyNodeSlice.LODBounds.xyz;	// 包围球球心
     float4 boundingSpherePositionWS = mul(ModelMatrix, float4(boundingSphere, 1.0f));
+	// 球心左边：转换到相机空间。是包围球，只有1个点，直接减去相机位置就是转换到相机空间
     boundingSpherePositionWS = float4(boundingSpherePositionWS.xyz - Nanite_ViewOrigin.xyz, 1.0f);
 	//QEM : Quadric Error Metrics,METIS
     float2 projectionScales = GetProjectionScales(float4(boundingSpherePositionWS.xyz, inHierarchyNodeSlice.LODBounds.w));
     float lodScale = Nanite_ViewOrigin.w;
     float threshold = lodScale * inHierarchyNodeSlice.MaxParentLODError;
+	// 2. LOD决策：如果投影尺度 ≤ 父节点最大误差，说明需要进入子节点
     if (projectionScales.x <= threshold)
     {
 		//projectionScales.y>minLODError
@@ -190,6 +194,7 @@ uint VisitBVHNode(FHierarchyNodeSlice inHierarchyNodeSlice,
     {
         bShouldVisitChild = true;
     }
+	// 情况1：需要进入子节点，且是内部节点，且子节点已加载
     if (bShouldVisitChild && !inHierarchyNodeSlice.bLeaf && inHierarchyNodeSlice.ChildStartReference != 0u)
     {
         if (!inNextClusterSelectionArgs.mIsNextArgOffsetInited)
@@ -201,7 +206,7 @@ uint VisitBVHNode(FHierarchyNodeSlice inHierarchyNodeSlice,
         inNextClusterSelectionArgs.mNextArgCount++;
         inNodeOffset++;
     }
-    else
+    else	// 情况2：当前节点精度足够，直接存储Cluster
     {
         if (bShouldVisitChild)
         {
