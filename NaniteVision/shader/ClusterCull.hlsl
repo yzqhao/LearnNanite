@@ -31,13 +31,13 @@ struct FHierarchyNodeSlice
     float3 BoxBoundsExtent;
     float MinLODError;
     float MaxParentLODError;
-    uint ChildStartReference; // Can be node (index) or cluster (page:cluster)
-    uint NumChildren;
-    uint StartPageIndex;
-    uint NumPages;
-    bool bEnabled;
-    bool bLoaded;
-    bool bLeaf;
+    uint ChildStartReference;   // Can be node (index) or cluster (page:cluster)  子节点/Cluster 引用（高24位=页索引，低8位=页内偏移）
+	uint NumChildren;          // 子节点/Cluster 数量
+    uint StartPageIndex;       // 起始资源页索引
+    uint NumPages;             // 占用资源页数量/mip level
+    bool bEnabled;             // 节点是否启用
+    bool bLoaded;              // 节点关联的资源是否已加载
+    bool bLeaf;                // 是否是叶子节点（true=Cluster，false=内部BVH节点）};
 };
 
 //单个 Cluster 的完整数据

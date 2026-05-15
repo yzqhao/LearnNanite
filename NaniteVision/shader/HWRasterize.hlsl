@@ -10,12 +10,12 @@ cbuffer globalConstants : register(b0)
 
 struct ClusterInfo
 {
-    uint BaseAddress;
-    uint IndexDataOffset;
-    uint IndexCount;
-    float4 LODBounds; //bounding sphere
-    float LODError; //
-    float EdgeLength; //
+    uint BaseAddress;      // cluster数据在 ByteAddressBuffer 中的基址
+    uint IndexDataOffset;  // 索引数据的偏移
+    uint IndexCount;       // 索引数量（顶点数）
+    float4 LODBounds;      // 包围球
+    float LODError;        // LOD 误差阈值
+    float EdgeLength;      // 边长
 };
 
 ByteAddressBuffer ClusterPageData : register(t0);
@@ -91,5 +91,5 @@ void MainPS(VSOut In)
 	//color.w color.z color.y color.x
     uint64_t pixelValue = In.PrimitivePacked.PixelValue_ViewId_SwapVW_Mip_ArrayIndex_LevelOffset_ViewRect.x;
     uint64_t psOut = (uint64_t) uintz << 32 | pixelValue;
-    InterlockedMin(VisBuffer64[screenCoord], psOut);
+    InterlockedMin(VisBuffer64[screenCoord], psOut);    //ue is revertz, use InterlockedMax
 }

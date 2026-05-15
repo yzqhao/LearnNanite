@@ -29,7 +29,7 @@
     <ClCompile Include="NaniteVision\NaniteCPUApp.cpp">
       <Filter>NaniteVision</Filter>
     </ClCompile>
-    <ClCompile Include="NaniteVision\Vector3f.cpp">
+    <ClCompile Include="NaniteVision\NaniteLevelCullCPUApp.cpp">
       <Filter>NaniteVision</Filter>
     </ClCompile>
   </ItemGroup>
@@ -49,7 +49,7 @@
     <ClInclude Include="NaniteVision\NaniteCPUApp.h">
       <Filter>NaniteVision</Filter>
     </ClInclude>
-    <ClInclude Include="NaniteVision\Vector3f.h">
+    <ClInclude Include="NaniteVision\NaniteLevelCullCPUApp.h">
       <Filter>NaniteVision</Filter>
     </ClInclude>
   </ItemGroup>

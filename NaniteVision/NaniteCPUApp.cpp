@@ -5,6 +5,7 @@
 
 static int sCurrentMipLevelIndex = 9;
 static unsigned int mipLevels[] = { 0,1,2,3,4,5,6,7,8,10 };
+static bool USE_MANUAL_LOD_LEVEL = false;
 
 static D3D12_RESOURCE_BARRIER InitResourceBarrier(
     ID3D12Resource* inResource, D3D12_RESOURCE_STATES inPrevState,
@@ -110,16 +111,16 @@ struct FHierarchyNodeSlice
     bool	bLeaf;
 };
 
-uint BitFieldExtractU32(uint Data, uint Size, uint Offset)
+static uint BitFieldExtractU32(uint Data, uint Size, uint Offset)
 {
     Size &= 31;
     Offset &= 31;
     return (Data >> Offset) & ((1u << Size) - 1u);
 }
-float dot(float* inA, float* inB) {
+static float dot(float* inA, float* inB) {
     return inA[0] * inB[0] + inA[1] * inB[1] + inA[2] * inB[2];
 }
-float GetProjectionScales(float* inViewForward, float* inSphere) {
+static float GetProjectionScales(float* inViewForward, float* inSphere) {
     float* Center = inSphere;
     float Radius = inSphere[3];
 
@@ -149,7 +150,7 @@ float GetProjectionScales(float* inViewForward, float* inSphere) {
     else
         return 0.0f;
 }
-uint32_t float16_to_float32(uint16_t h) {
+static uint32_t float16_to_float32(uint16_t h) {
     uint32_t sign = (h >> 15) & 0x1;
     uint32_t exponent = (h >> 10) & 0x1F;
     uint32_t mantissa = h & 0x3FF;
@@ -158,37 +159,37 @@ uint32_t float16_to_float32(uint16_t h) {
 
     if (exponent == 0) {
         if (mantissa == 0) {
-            // Áã
+            // é›¶
             f = sign << 31;
         }
         else {
-            // ·Ç¹æ¸ñ»¯Êý×ª»»£¨Ê¹ÓÃMSVCµÄ_BitScanReverseÌæ´ú__builtin_clz£©
-            unsigned long leading_zero_pos;  // ´æ´¢×î¸ßÎ»1µÄÎ»ÖÃ£¨´Ó0¿ªÊ¼£©
-            // ²éÕÒmantissaÖÐ×î¸ßÎ»1µÄÎ»ÖÃ£¨mantissaÊÇ10Î»£¬·¶Î§0~1023£©
+            // éžè§„æ ¼åŒ–æ•°è½¬æ¢ï¼ˆä½¿ç”¨MSVCçš„_BitScanReverseæ›¿ä»£__builtin_clzï¼‰
+            unsigned long leading_zero_pos;  // å­˜å‚¨æœ€é«˜ä½1çš„ä½ç½®ï¼ˆä»Ž0å¼€å§‹ï¼‰
+            // æŸ¥æ‰¾mantissaä¸­æœ€é«˜ä½1çš„ä½ç½®ï¼ˆmantissaæ˜¯10ä½ï¼ŒèŒƒå›´0~1023ï¼‰
             _BitScanReverse(&leading_zero_pos, mantissa);
 
-            // ¼ÆËã×óÒÆÎ»Êý£º½«×î¸ßÎ»1ÒÆµ½µÚ9Î»£¨10Î»µÄ×î¸ßÎ»£©
+            // è®¡ç®—å·¦ç§»ä½æ•°ï¼šå°†æœ€é«˜ä½1ç§»åˆ°ç¬¬9ä½ï¼ˆ10ä½çš„æœ€é«˜ä½ï¼‰
             int shift = 9 - leading_zero_pos;
             mantissa <<= shift;
-            // µ÷ÕûÖ¸Êý£¨float32Æ«ÒÆ127£¬float16Æ«ÒÆ15£¬²¹³¥×óÒÆµÄÎ»Êý£©
+            // è°ƒæ•´æŒ‡æ•°ï¼ˆfloat32åç§»127ï¼Œfloat16åç§»15ï¼Œè¡¥å¿å·¦ç§»çš„ä½æ•°ï¼‰
             exponent = 127 - 15 - shift + 1;
-            mantissa &= 0x7FFFFF;  // ±£Áô23Î»Î²ÊýÎ»
+            mantissa &= 0x7FFFFF;  // ä¿ç•™23ä½å°¾æ•°ä½
             f = (sign << 31) | (exponent << 23) | mantissa;
         }
     }
     else if (exponent == 0x1F) {
-        // ÎÞÇî´ó»òNaN
+        // æ— ç©·å¤§æˆ–NaN
         if (mantissa == 0) {
-            f = (sign << 31) | (0xFF << 23);  // ÎÞÇî´ó
+            f = (sign << 31) | (0xFF << 23);  // æ— ç©·å¤§
         }
         else {
             f = (sign << 31) | (0xFF << 23) | (mantissa << 13);  // NaN
         }
     }
     else {
-        // ¹æ¸ñ»¯Êý£ºÖ¸ÊýÆ«ÒÆ×ª»»£¨127-15=112£©
+        // è§„æ ¼åŒ–æ•°ï¼šæŒ‡æ•°åç§»è½¬æ¢ï¼ˆ127-15=112ï¼‰
         uint32_t new_exponent = exponent + 112;
-        uint32_t new_mantissa = mantissa << 13;  // Î²ÊýÎ»À©Õ¹
+        uint32_t new_mantissa = mantissa << 13;  // å°¾æ•°ä½æ‰©å±•
         f = (sign << 31) | (new_exponent << 23) | new_mantissa;
     }
 
@@ -212,10 +213,10 @@ struct NextClusterSelectionArgs {
     bool mIsNextArgOffsetInited;
 };
 static std::vector<std::vector<Cluster*>> sNaniteMesh;
-float asfloat(uint32_t integerBits) {
+static float asfloat(uint32_t integerBits) {
     return *reinterpret_cast<float*>(&integerBits);
 }
-uint MurmurMix(uint Hash)
+static uint MurmurMix(uint Hash)
 {
     Hash ^= Hash >> 16;
     Hash *= 0x85ebca6b;
@@ -224,7 +225,7 @@ uint MurmurMix(uint Hash)
     Hash ^= Hash >> 16;
     return Hash;
 }
-void IntToColor(uint Index, float* inOutColor)
+static void IntToColor(uint Index, float* inOutColor)
 {
     uint Hash = MurmurMix(Index);
     inOutColor[0] = float((Hash >> 0) & 255) / 255.0f;
@@ -238,7 +239,7 @@ static float GetFrameTime() {
     lastTime = timeSinceComputerStart;
     return float(frameTime) / 1000.0f;
 }
-FHierarchyNodeSlice UnpackHierarchyNodeSlice(uint* RawData0, uint* RawData1, uint* RawData2, uint RawData3, FHierarchyNodeSlice& Node)
+static FHierarchyNodeSlice UnpackHierarchyNodeSlice(uint* RawData0, uint* RawData1, uint* RawData2, uint RawData3, FHierarchyNodeSlice& Node)
 {
     const uint* Misc0 = RawData1;
     const uint* Misc1 = RawData2;
@@ -269,7 +270,7 @@ FHierarchyNodeSlice UnpackHierarchyNodeSlice(uint* RawData0, uint* RawData1, uin
 
     return Node;
 }
-void GetHierarchyNodeSlice(unsigned char* fileContent, uint NodeIndex, uint ChildIndex, FHierarchyNodeSlice& inOutNode)
+static void GetHierarchyNodeSlice(unsigned char* fileContent, uint NodeIndex, uint ChildIndex, FHierarchyNodeSlice& inOutNode)
 {
     const uint BaseAddress = NodeIndex * HIERARCHY_NODE_SLICE_SIZE;
     uint RawData0[4], RawData1[4], RawData2[4], RawData3;
@@ -286,9 +287,9 @@ void GetHierarchyNodeSlice(unsigned char* fileContent, uint NodeIndex, uint Chil
     UnpackHierarchyNodeSlice(RawData0, RawData1, RawData2, RawData3, inOutNode);
 }
 
-float cameraPosition[] = { 230.0f, 230.0f, -230.0f, 1.0f };
-float targetPosition[] = { 0.0f, 80.0f, 0.0f, 1.0f };
-void PerspectiveProjectionMatrix(float* inOutMatrix, float inAngleX, float inAspect, float inNearZ, float inFarZ) {
+static float cameraPosition[] = { 230.0f, 230.0f, -230.0f, 1.0f };
+static float targetPosition[] = { 0.0f, 80.0f, 0.0f, 1.0f };
+static void PerspectiveProjectionMatrix(float* inOutMatrix, float inAngleX, float inAspect, float inNearZ, float inFarZ) {
     memset(inOutMatrix, 0, sizeof(float) * 16);
     float angleInRadius = inAngleX * 3.1415926f / 180.0f;
     float halfAngle = angleInRadius / 2.0f;
@@ -304,10 +305,10 @@ void PerspectiveProjectionMatrix(float* inOutMatrix, float inAngleX, float inAsp
     inOutMatrix[0] = 2.0f * inNearZ / nearPlaneWidth;//nearPlaneHeight * inAspect: 2T * inAspect : 2 * inNearZ * tanHalfAngle * inAspect
     inOutMatrix[5] = 2.0f * inNearZ / nearPlaneHeight;//2T : 2 * inNearZ * tanHalfAngle
     inOutMatrix[10] = inFarZ / (inFarZ - inNearZ);
-    inOutMatrix[14] = inNearZ * inFarZ / (inNearZ - inFarZ);
-    inOutMatrix[11] = 1.0f;
+    inOutMatrix[11] = inNearZ * inFarZ / (inNearZ - inFarZ);
+    inOutMatrix[14] = 1.0f;
 }
-bool ShouldVisitChild(float* inViewDirection, FHierarchyNodeSlice inHierarchyNodeSlice) {
+static bool ShouldVisitChild(float* inViewDirection, FHierarchyNodeSlice inHierarchyNodeSlice) {
     float boundingSpherePositionWS[4];
     boundingSpherePositionWS[0] = inHierarchyNodeSlice.LODBounds[0] - cameraPosition[0];
     boundingSpherePositionWS[1] = inHierarchyNodeSlice.LODBounds[1] - cameraPosition[1];
@@ -322,7 +323,7 @@ bool ShouldVisitChild(float* inViewDirection, FHierarchyNodeSlice inHierarchyNod
     }
     return false;
 }
-uint VisitBVHNode(float* inViewDirection, std::vector<int>& inOutBVHNode, std::vector<Cluster*>& inOutClusters, FHierarchyNodeSlice& inHierarchyNodeSlice,
+static uint VisitBVHNode(float* inViewDirection, std::vector<int>& inOutBVHNode, std::vector<Cluster*>& inOutClusters, FHierarchyNodeSlice& inHierarchyNodeSlice,
     NextClusterSelectionArgs& inNextClusterSelectionArgs,
     uint& inNodeOffset,//shared space
     uint& inClusterOffset) {
@@ -331,6 +332,8 @@ uint VisitBVHNode(float* inViewDirection, std::vector<int>& inOutBVHNode, std::v
     //BVH Node index : true => inHierarchyNodeSlice.ChildStartReference , false => stop
     //Clusters : true => StoreCluster , false => stop
     bool bShouldVisitChild = ShouldVisitChild(inViewDirection, inHierarchyNodeSlice);
+    if (USE_MANUAL_LOD_LEVEL)
+        bShouldVisitChild = true;
     if (bShouldVisitChild && !inHierarchyNodeSlice.bLeaf && inHierarchyNodeSlice.ChildStartReference != 0u) {
         if (!inNextClusterSelectionArgs.mIsNextArgOffsetInited) {
             inNextClusterSelectionArgs.mIsNextArgOffsetInited = true;
@@ -350,6 +353,16 @@ uint VisitBVHNode(float* inViewDirection, std::vector<int>& inOutBVHNode, std::v
             uint localClusterCount = 0;
             for (uint localClusterPageIndex = localClusterOffset; localClusterPageIndex < localClusterPageIndexEnd; localClusterPageIndex++) {
                 Cluster* cluster = sNaniteMesh[pageIndex][localClusterPageIndex];
+
+                if (USE_MANUAL_LOD_LEVEL)
+                {
+                    if (mipLevels[sCurrentMipLevelIndex] == inHierarchyNodeSlice.NumPages)
+                    {
+                        inOutClusters.push_back(cluster);
+                    }
+                    continue;
+                }
+
                 float boundingSpherePositionWS[4];
                 boundingSpherePositionWS[0] = cluster->LODBounds[0] - cameraPosition[0];
                 boundingSpherePositionWS[1] = cluster->LODBounds[1] - cameraPosition[1];
@@ -372,7 +385,7 @@ uint VisitBVHNode(float* inViewDirection, std::vector<int>& inOutBVHNode, std::v
     return 0;
 }
 
-float sProjectionMatrix[16];
+static float sProjectionMatrix[16];
 
 
 //
@@ -451,10 +464,9 @@ std::unique_ptr<MeshGeometry> NaniteCPUApp::BuildGeometry(Vertex* vertexData, un
     return std::move(geo);
 }
 
-#define COLOR_ARGB(a,r,g,b) ((unsigned)((((a)&0xff)<<24)|(((r)&0xff)<<16)|(((g)&0xff)<<8)|((b)&0xff)))
-#define COLOR_RGBA(r,g,b,a) ((unsigned)((((r)&0xff)<<24)|(((g)&0xff)<<16)|(((b)&0xff)<<8)|((a)&0xff)))
-#define COLOR_XRGB(r,g,b)   COLOR_ARGB(0xff,r,g,b)
-#define COLOR_RGBX(r,g,b)   COLOR_RGBA(r,g,b,0xff)
+// DXGI_FORMAT_R8G8B8A8_UNORM memory layout: byte0=R, byte1=G, byte2=B, byte3=A
+// Little-endian uint: R at bits 0-7, G at bits 8-15, B at bits 16-23, A at bits 24-31
+#define COLOR_XRGB(r,g,b)   ((unsigned)(((0xffu)<<24)|(((b)&0xff)<<16)|(((g)&0xff)<<8)|((r)&0xff)))
 
 void NaniteCPUApp::InitScene()
 {
@@ -467,7 +479,7 @@ void NaniteCPUApp::InitScene()
 
     mGlobalConsts.mView = DirectX::XMMatrixTranspose(DirectX::XMMatrixLookAtLH(pos, targ, up));
 
-    PerspectiveProjectionMatrix(sProjectionMatrix, 90.0f, float(inWidth) / float(inHeight), 1.0f, 10000.0f);
+    PerspectiveProjectionMatrix(sProjectionMatrix, 90.0f, float(inWidth) / float(inHeight), 10.0f, 10000.0f);
     memcpy(&mGlobalConsts.mProj, sProjectionMatrix, sizeof(sProjectionMatrix));
 
 
@@ -528,7 +540,7 @@ void NaniteCPUApp::InitScene()
                     vertices[i].x = cluster->mPositions[i * 3];
                     vertices[i].y = cluster->mPositions[i * 3 + 1];
                     vertices[i].z = cluster->mPositions[i * 3 + 2];
-                    vertices[i].color = COLOR_RGBX(clusterColor[0], clusterColor[1], clusterColor[2]);
+                    vertices[i].color = COLOR_XRGB(clusterColor[0], clusterColor[1], clusterColor[2]);
                 }
                 cluster->mPositionCount = positionCount;
                 cluster->mIndexes = new uint[clusterIndexCount];
@@ -610,6 +622,14 @@ void NaniteCPUApp::Update(const GameTimer& gt)
     else {
         mbBackward = false;
     }
+    if (GetAsyncKeyState(VK_UP) & 0x8000) {
+        sCurrentMipLevelIndex++;
+        sCurrentMipLevelIndex = sCurrentMipLevelIndex > 10 ? 0 : sCurrentMipLevelIndex;
+    }
+    if (GetAsyncKeyState(VK_DOWN) & 0x8000) {
+        sCurrentMipLevelIndex--;
+        sCurrentMipLevelIndex = sCurrentMipLevelIndex < 0 ? 10 : sCurrentMipLevelIndex;
+    }
     float speed = 100.0f;
     Math::Vec3 mViewCenter(targetPosition[0], targetPosition[1], targetPosition[2]);
     Math::Vec3 mPosition(cameraPosition[0], cameraPosition[1], cameraPosition[2]);
@@ -656,6 +676,7 @@ void NaniteCPUApp::Update(const GameTimer& gt)
     uint dumpDataOffset = 0u;
     uint currentNodeIndex = 0u;
     uint clusterOffset = 0u;
+    mClustersToDraw.clear();
     while (true) {
         for (uint i = 0u; i < 4u; i++) {
             FHierarchyNodeSlice hierarchyNodeSlice = sBVHNodes[currentNodeIndex * 4 + i];
@@ -686,28 +707,6 @@ void NaniteCPUApp::Update(const GameTimer& gt)
 
     mGlobalConsts.mView = DirectX::XMMatrixTranspose(DirectX::XMMatrixLookAtLH(pos, targ, up));
     mGlobalConsts.mWorld = DirectX::XMMatrixRotationAxis(DirectX::XMVectorSet(1.0f, 0.0f, 0.0f, 0.0f), -DirectX::XM_PI);
-
-    // TODO
-    //mGlobalConsts.mProj.r[0] = DirectX::XMVectorSet(1, 0, 0, 0);
-    //mGlobalConsts.mProj.r[1] = DirectX::XMVectorSet(0, 1.77778, 0, 0);
-    //mGlobalConsts.mProj.r[2] = DirectX::XMVectorSet(0, 0, 1.0101, -10.10101);
-    //mGlobalConsts.mProj.r[3] = DirectX::XMVectorSet(0, 0, 1, 0);
-    mGlobalConsts.mProj.r[0] = DirectX::XMVectorSet(0.97428, 0, 0, 0);
-    mGlobalConsts.mProj.r[1] = DirectX::XMVectorSet(0, 1.73205, 0, 0);
-    mGlobalConsts.mProj.r[2] = DirectX::XMVectorSet(0, 0, -1.00039, -1);
-    mGlobalConsts.mProj.r[3] = DirectX::XMVectorSet(0, 0, -0.10004, 0);
-    mGlobalConsts.mProj = DirectX::XMMatrixTranspose(mGlobalConsts.mProj);
-
-    mGlobalConsts.mView.r[0] = DirectX::XMVectorSet(1, 0, 0, 0);
-    mGlobalConsts.mView.r[1] = DirectX::XMVectorSet(0, 0.99905, -0.04362, 0);
-    mGlobalConsts.mView.r[2] = DirectX::XMVectorSet(0, 0.04362, 0.99905, 0);
-    mGlobalConsts.mView.r[3] = DirectX::XMVectorSet(0, 1, -6, 1);
-    mGlobalConsts.mView = DirectX::XMMatrixTranspose(mGlobalConsts.mView);
-
-    mGlobalConsts.mWorld.r[0] = DirectX::XMVectorSet(0.01, 0, 0, 0);
-    mGlobalConsts.mWorld.r[1] = DirectX::XMVectorSet(0, -0.01, 0, 0);
-    mGlobalConsts.mWorld.r[2] = DirectX::XMVectorSet(0, 0, -0.01, 0);
-    mGlobalConsts.mWorld.r[3] = DirectX::XMVectorSet(0, 0, 0, 1);
 
     //mGlobalConsts.mView = DirectX::XMMatrixTranspose(mGlobalConsts.mView);
     //mGlobalConsts.mWorld = DirectX::XMMatrixTranspose(mGlobalConsts.mWorld);
@@ -756,7 +755,7 @@ void NaniteCPUApp::Draw(const GameTimer& gt)
 
             mCommandList->SetGraphicsRootDescriptorTable(0, mDescriptorHeap->GetGPUDescriptorHandleForHeapStart());
 
-            mCommandList->DrawIndexedInstanced(cluster->mGeo->IndexCount/3, 1, 0, 0, 0);
+            mCommandList->DrawIndexedInstanced(cluster->mGeo->IndexCount, 1, 0, 0, 0);
         }
     }
 

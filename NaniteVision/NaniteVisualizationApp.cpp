@@ -4,6 +4,11 @@
 static int sCurrentMipLevelIndex = 9;
 static unsigned int mipLevels[] = { 0,1,2,3,4,5,6,7,8,10 };
 
+Math::Vec3 gCamPosition = Math::Vec3(330.0f, 330.0f, -330.0f);
+Math::Vec3 gModelPosition = Math::Vec3(0.0f, 0.0f, 0.0f);
+//Math::Vec3 gCamPosition = Math::Vec3(0.0f, 0.0f, 0.0f);
+//Math::Vec3 gModelPosition = Math::Vec3(0.0f, 0.0f, 1000.0f);
+
 static D3D12_RESOURCE_BARRIER InitResourceBarrier(
     ID3D12Resource* inResource, D3D12_RESOURCE_STATES inPrevState,
     D3D12_RESOURCE_STATES inNextState)
@@ -122,27 +127,25 @@ bool NaniteVisualizationApp::Initialize()
 
 void NaniteVisualizationApp::InitScene()
 {
-    DirectX::XMVECTOR mPosition = DirectX::XMVectorSet(330.0f, 330.0f, -330.0f, 1.0f);
-    DirectX::XMVECTOR mFocusPoint = DirectX::XMVectorSet(0.0f, 0.0f, 0.0f, 1.0f);
+    DirectX::XMVECTOR mPosition = DirectX::XMVectorSet(gCamPosition.x, gCamPosition.y, gCamPosition.z, 1.0f);
+    DirectX::XMVECTOR mFocusPoint = DirectX::XMVectorSet(gModelPosition.x, gModelPosition.y, gModelPosition.z, 1.0f);
     DirectX::XMMATRIX viewMatrix = DirectX::XMMatrixTranspose(DirectX::XMMatrixLookAtLH(mPosition, mFocusPoint, DirectX::XMVectorSet(0.0f, 1.0f, 0.0f, 0.0f)));
 
-    float viewDirection[] = { -330.0f,-330.0f,330.0f };
+    float viewDirection[] = { gModelPosition.x-gCamPosition.x, gModelPosition.y-gCamPosition.y, gModelPosition.z-gCamPosition.z };
     float magnitude = sqrtf(viewDirection[0] * viewDirection[0] + viewDirection[1] * viewDirection[1] + viewDirection[2] * viewDirection[2]);
     viewDirection[0] = viewDirection[0] / magnitude;
     viewDirection[1] = viewDirection[1] / magnitude;
     viewDirection[2] = viewDirection[2] / magnitude;
-    //571.576782f
-    //float x = viewDirection[0] * 571.576782f;
-    //float y = viewDirection[1] * 571.576782f;
-    //float z = viewDirection[2] * 571.576782f;
+
     DirectX::XMMATRIX modelMatrix = DirectX::XMMatrixTranspose(DirectX::XMMatrixRotationX(3.1415926f));
-    mGlobalConstants.SetProjectionMatrix(90.0f, float(mClientWidth) / float(mClientHeight), 10.0f, 1000.0f);
+    //DirectX::XMMATRIX modelMatrix = DirectX::XMMatrixTranspose(DirectX::XMMatrixTranslation(gModelPosition.x, gModelPosition.y, gModelPosition.z));
+    mGlobalConstants.SetProjectionMatrix(90.0f, float(mClientWidth) / float(mClientHeight), 10.0f, 2000.0f);
     mGlobalConstants.SetViewMatrix(viewMatrix);
     mGlobalConstants.SetModelMatrix(modelMatrix);
     mGlobalConstants.SetMisc0(mipLevels[sCurrentMipLevelIndex], 0, 0, 0);
     float lodScale = (0.5f * mGlobalConstants.mProjectionMatrix[5] * float(mClientHeight)) / 1.0f;
     float lodScaleHW = (0.5f * mGlobalConstants.mProjectionMatrix[5] * float(mClientHeight)) / 32.0f;//CVAR
-    mGlobalConstants.SetCameraPositionWS(330.0f, 330.0f, -330.0f, lodScale);
+    mGlobalConstants.SetCameraPositionWS(gCamPosition.x, gCamPosition.y, gCamPosition.z, lodScale);
     mGlobalConstants.SetCameraViewDirectionWS(viewDirection[0], viewDirection[1], viewDirection[2], lodScaleHW);
 }
 
@@ -231,6 +234,7 @@ void NaniteVisualizationApp::Draw(const GameTimer& gt)
     mCommandList->SetDescriptorHeaps(_countof(descriptorHeaps), descriptorHeaps);
 
 	{	//RasterClear
+        SCOPED_EVENT(mCommandList, L"RasterClear");
         D3D12_RESOURCE_BARRIER barriers[3];
         barriers[0] = InitResourceBarrier(mVisBuffer64->mResource, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         barriers[1] = InitResourceBarrier(mWorkArgs[0]->mResource, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -260,6 +264,7 @@ void NaniteVisualizationApp::Draw(const GameTimer& gt)
     CD3DX12_GPU_DESCRIPTOR_HANDLE hWorkArg;
     {   //NodeAndClusterCull
         //select lod => clusters
+        SCOPED_EVENT(mCommandList, L"NodeAndClusterCull");
         int inputArgIndex = 0;
         int outArgIndex = 1;
         CD3DX12_GPU_DESCRIPTOR_HANDLE hWorkArgs[2] = { mGPUViews["WorkArg0UAV"], mGPUViews["WorkArg1UAV"] };
@@ -273,6 +278,7 @@ void NaniteVisualizationApp::Draw(const GameTimer& gt)
     }
 
     {
+        SCOPED_EVENT(mCommandList, L"ClusterCull");
         D3D12_RESOURCE_BARRIER barriers[2];
         barriers[0] = InitResourceBarrier(mVisibleClustersSWHW->mResource, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         barriers[1] = InitResourceBarrier(lastNodeAndClusterCullOutPut->mResource, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -300,6 +306,7 @@ void NaniteVisualizationApp::Draw(const GameTimer& gt)
     mCommandList->RSSetScissorRects(1, &mScissorRect);
 
     {   //HWRasterize
+        SCOPED_EVENT(mCommandList, L"HWRasterize");
         D3D12_RESOURCE_BARRIER barriers[1];
         barriers[0] = InitResourceBarrier(mVisBuffer64->mResource, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         mCommandList->ResourceBarrier(_countof(barriers), barriers);
@@ -322,6 +329,7 @@ void NaniteVisualizationApp::Draw(const GameTimer& gt)
     }
 
     {
+        SCOPED_EVENT(mCommandList, L"Visualization");
         D3D12_RESOURCE_BARRIER barriers[2];
         barriers[0] = InitResourceBarrier(mVisBuffer64->mResource, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         barriers[1] = InitResourceBarrier(mVisualizeBuffer->mResource, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -333,7 +341,9 @@ void NaniteVisualizationApp::Draw(const GameTimer& gt)
         mCommandList->SetComputeRootDescriptorTable(0, mGPUViews["VisBuffer64SRV"]);
         mCommandList->SetComputeRootDescriptorTable(1, mGPUViews["VisualizeBufferUAV"]);
 
-        mCommandList->Dispatch(175, 60, 1);
+        UINT dispatchX = static_cast<int>(ceilf(mClientWidth / 8.0f));
+        UINT dispatchY = static_cast<int>(ceilf(mClientHeight / 8.0f));
+        mCommandList->Dispatch(dispatchX, dispatchY, 1);
 
         barriers[0] = InitResourceBarrier(mVisBuffer64->mResource, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_GENERIC_READ);
         barriers[1] = InitResourceBarrier(mVisualizeBuffer->mResource, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_GENERIC_READ);
@@ -352,6 +362,7 @@ void NaniteVisualizationApp::Draw(const GameTimer& gt)
 	mCommandList->OMSetRenderTargets(1, &CurrentBackBufferView(), true, &DepthStencilView());
 
     {   // ScreenFull
+        SCOPED_EVENT(mCommandList, L"ScreenFull");
         mCommandList->SetPipelineState(mPSOs["ScreenFull"]);
         mCommandList->SetGraphicsRootSignature(mRootSignatures["ScreenFull"]);
 
@@ -962,43 +973,6 @@ static D3DResource* InitBufferResource(ID3D12Device* pDevice, UINT64 inBufferSiz
     return resource;
 }
 
-static void UploadDataToGPUBuffer(ID3D12Device* pDevice, ID3D12GraphicsCommandList* commandList, D3DResource* inTargetGPUBuffer, const unsigned char* inData, size_t inDataSize)
-{
-    D3D12_RESOURCE_DESC d3d12ResourceDesc = inTargetGPUBuffer->mResource->GetDesc();
-    d3d12ResourceDesc.Flags = D3D12_RESOURCE_FLAG_NONE;
-    UINT64 memorySizeUsed = 0;
-    UINT64 rowSizeInBytes = 0;
-    UINT rowUsed = 0;
-    D3D12_PLACED_SUBRESOURCE_FOOTPRINT subresourceFootprint;
-    pDevice->GetCopyableFootprints(&d3d12ResourceDesc, 0, 1, 0, &subresourceFootprint, &rowUsed, &rowSizeInBytes, &memorySizeUsed);
-    // 3 x 4 x 4 = 48bytes,32bytes,24bytes + 24bytes
-    ID3D12Resource* tempBufferObject = nullptr;
-    D3D12_HEAP_PROPERTIES d3dHeapProperties = {};
-    d3dHeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
-    pDevice->CreateCommittedResource(
-        &d3dHeapProperties,
-        D3D12_HEAP_FLAG_NONE,
-        &d3d12ResourceDesc,
-        D3D12_RESOURCE_STATE_GENERIC_READ,
-        nullptr,
-        IID_PPV_ARGS(&tempBufferObject)
-    );
-    BYTE* pData;
-    tempBufferObject->Map(0, nullptr, reinterpret_cast<void**>(&pData));
-    BYTE* pDstTempBuffer = reinterpret_cast<BYTE*>(pData + subresourceFootprint.Offset);
-    const BYTE* pSrcData = reinterpret_cast<const BYTE*>(inData);
-    size_t dataToCopy = rowSizeInBytes > inDataSize ? inDataSize : rowSizeInBytes;
-    for (UINT i = 0; i < rowUsed; i++) {
-        memcpy(pDstTempBuffer + subresourceFootprint.Footprint.RowPitch * i, pSrcData + rowSizeInBytes * i, dataToCopy);
-    }
-    tempBufferObject->Unmap(0, nullptr);
-    D3D12_RESOURCE_BARRIER barrier = InitResourceBarrier(inTargetGPUBuffer->mResource, inTargetGPUBuffer->mState, D3D12_RESOURCE_STATE_COPY_DEST);
-    commandList->ResourceBarrier(1, &barrier);
-    commandList->CopyBufferRegion(inTargetGPUBuffer->mResource, 0, tempBufferObject, 0, subresourceFootprint.Footprint.Width);
-    barrier = InitResourceBarrier(inTargetGPUBuffer->mResource, D3D12_RESOURCE_STATE_COPY_DEST, inTargetGPUBuffer->mState);
-    commandList->ResourceBarrier(1, &barrier);
-}
-
 void NaniteVisualizationApp::BuildBuffers()
 {
     #define _4MB 4194304
@@ -1042,15 +1016,6 @@ void NaniteVisualizationApp::BuildBuffers()
         mVisBuffer64->mResource = resource;
     }
     {	//mHierarchyBuffer
-        /*
-        D3DResource* resourceWrapper = InitBufferResource(md3dDevice, _4MB);
-        resourceWrapper->mResource->SetName(L"Nanite.HierarchyBuffer");
-        size_t fileSize = 0;
-        unsigned char* fileContent = d3dUtil::LoadFileContent("Res/Data/mitsuba.bvh", fileSize);
-        //upload data to gpu
-        UploadDataToGPUBuffer(md3dDevice, mCommandList, resourceWrapper, fileContent, fileSize);
-        delete[] fileContent;
-        mHierarchyBuffer = resourceWrapper;*/
         size_t fileSize = 0;
         unsigned char* fileContent = d3dUtil::LoadFileContent("Res/mitsuba.bvh", fileSize);
         D3DResource* resource = new D3DResource(D3D12_RESOURCE_STATE_COMMON);

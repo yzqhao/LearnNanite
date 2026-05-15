@@ -24,14 +24,14 @@
     </ClCompile>
     <ClCompile Include="NaniteVision\GlobalConstants.cpp" />
     <ClCompile Include="NaniteVision\NaniteCPUApp.cpp" />
+    <ClCompile Include="NaniteVision\NaniteLevelCullCPUApp.cpp" />
     <ClCompile Include="NaniteVision\NaniteVisualizationApp.cpp" />
-    <ClCompile Include="NaniteVision\Vector3f.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="NaniteVision\GlobalConstants.h" />
     <ClInclude Include="NaniteVision\NaniteCPUApp.h" />
+    <ClInclude Include="NaniteVision\NaniteLevelCullCPUApp.h" />
     <ClInclude Include="NaniteVision\NaniteVisualizationApp.h" />
-    <ClInclude Include="NaniteVision\Vector3f.h" />
     <ClInclude Include="platform\PlatformConfig.h" />
   </ItemGroup>
   <ItemGroup>

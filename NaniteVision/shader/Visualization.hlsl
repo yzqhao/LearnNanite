@@ -26,10 +26,6 @@ float3 IntToColor(uint Index)
 [numthreads(8, 8, 1)]
 void CS(uint3 inDispatchThreadID : SV_DispatchThreadID, uint3 GID : SV_GroupID)
 {
-    if (any(inDispatchThreadID.xy >= uint2(1399u, 479u)))
-    {
-        return;
-    }
     float3 Result = float3(0.0f, 0.0f, 0.0f);
     uint64_t pixelValue = VisBuffer64[inDispatchThreadID.xy];
     uint packedData = (uint) (pixelValue & 0x00000000FFFFFFFFllu);

@@ -43,7 +43,7 @@ struct FHierarchyNodeSlice
     uint ChildStartReference; // Can be node (index) or cluster (page:cluster)  子节点/Cluster 引用（高24位=页索引，低8位=页内偏移）
 	uint NumChildren;          // 子节点/Cluster 数量
     uint StartPageIndex;       // 起始资源页索引
-    uint NumPages;             // 占用资源页数量// 状态标志位
+    uint NumPages;             // 占用资源页数量/mip level
     bool bEnabled;             // 节点是否启用
     bool bLoaded;              // 节点关联的资源是否已加载
     bool bLeaf;                // 是否是叶子节点（true=Cluster，false=内部BVH节点）};
@@ -145,7 +145,7 @@ float2 GetProjectionScales(float4 inSphereWS)
     float a = (-sinTheta * xVS + cosTheta * zVS) / distanceToSphereCenter;
     float b = (sinTheta * xVS + cosTheta * zVS) / distanceToSphereCenter;
     // 限制最小 Z 距离（避免近裁剪面问题）
-    float minZ = max(10.0f, zVS - radius);
+    float minZ = max(10.0f, zVS - radius);  //10.0f near plane
     float maxZ = max(10.0f, zVS + radius);
     if (zVS + radius > 10.0f)
         return float2(minZ * a, maxZ * b);
@@ -245,7 +245,7 @@ void CS()
     nextClusterSelectionArgs.mNextArgOffset = 0u;
     nextClusterSelectionArgs.mNextArgCount = 0u;
 
-    uint dataOffset = 20u;
+    uint dataOffset = 20u;      //数据从第5位开始写
     uint currentArgOffset = 0u;
     uint currentStartIndexDataOffset = CurrentIndirectArgs.Load(dataOffset);
     uint currentArgCount = CurrentIndirectArgs.Load(dataOffset + 4);

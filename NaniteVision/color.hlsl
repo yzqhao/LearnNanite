@@ -30,6 +30,8 @@ VertexOut VS(VertexIn vin)
 	// Transform to homogeneous clip space.
     vout.PosH = mul(mul(mul(float4(vin.PosL, 1.0f), gWorld), gView), gProj);
 	//vout.PosH = mul(gProj, mul(gView, float4(vin.PosL, 1.0f)));
+	vout.PosH.xyz = vout.PosH.xyz / vout.PosH.w;
+	vout.PosH.w = 1.0;
 	
 	// Just pass vertex color into the pixel shader.
     vout.Color = vin.Color;
